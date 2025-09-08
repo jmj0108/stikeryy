@@ -1,0 +1,345 @@
+import React, { useState, useEffect } from 'react';
+import { Plus, Minus, Star, MessageSquare, X, Trash2 } from 'lucide-react';
+
+const PraiseStickerBoard = () => {
+  const [students, setStudents] = useState({});
+  const [activeClass, setActiveClass] = useState(1);
+  const [showAddStudent, setShowAddStudent] = useState(false);
+  const [newStudent, setNewStudent] = useState({ name: '', studentId: '' });
+  const [showRecord, setShowRecord] = useState(null);
+  const [recordText, setRecordText] = useState('');
+
+  const addStudent = () => {
+    if (!newStudent.name || !newStudent.studentId) return;
+    
+    const studentKey = `${activeClass}-${newStudent.studentId}`;
+    setStudents(prev => ({
+      ...prev,
+      [studentKey]: {
+        name: newStudent.name,
+        studentId: newStudent.studentId,
+        class: activeClass,
+        stars: 0,
+        starHistory: [],
+        records: []
+      }
+    }));
+    
+    setNewStudent({ name: '', studentId: '' });
+    setShowAddStudent(false);
+  };
+
+  const deleteStudent = (studentKey) => {
+    if (window.confirm('정말 이 학생을 삭제하시겠습니까?')) {
+      setStudents(prev => {
+        const newStudents = { ...prev };
+        delete newStudents[studentKey];
+        return newStudents;
+      });
+    }
+  };
+
+  const updateStars = (studentKey, change) => {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ko-KR');
+    const timeStr = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    
+    setStudents(prev => {
+      const currentStars = prev[studentKey].stars || 0;
+      const newStars = Math.max(0, currentStars + change);
+      
+      const newHistory = [...prev[studentKey].starHistory];
+      if (change > 0) {
+        newHistory.unshift({
+          id: Date.now(),
+          action: '+1',
+          date: dateStr,
+          time: timeStr
+        });
+      } else if (change < 0 && currentStars > 0) {
+        newHistory.unshift({
+          id: Date.now(),
+          action: '-1',
+          date: dateStr,
+          time: timeStr
+        });
+      }
+      
+      return {
+        ...prev,
+        [studentKey]: {
+          ...prev[studentKey],
+          stars: newStars,
+          starHistory: newHistory.slice(0, 10) // 최근 10개만 유지
+        }
+      };
+    });
+  };
+
+  const addRecord = (studentKey) => {
+    if (!recordText.trim()) return;
+    
+    const now = new Date();
+    const record = {
+      id: Date.now(),
+      text: recordText,
+      date: now.toLocaleDateString('ko-KR'),
+      time: now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setStudents(prev => ({
+      ...prev,
+      [studentKey]: {
+        ...prev[studentKey],
+        records: [record, ...prev[studentKey].records]
+      }
+    }));
+
+    setRecordText('');
+    setShowRecord(null);
+  };
+
+  const deleteRecord = (studentKey, recordId) => {
+    setStudents(prev => ({
+      ...prev,
+      [studentKey]: {
+        ...prev[studentKey],
+        records: prev[studentKey].records.filter(record => record.id !== recordId)
+      }
+    }));
+  };
+
+  const getStudentsForClass = (classNum) => {
+    return Object.entries(students).filter(([key, student]) => student.class === classNum);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* 헤더 */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+          <h1 className="text-3xl font-bold text-center text-gray-800 mb-4">
+            ⭐ 별점 관리 시스템 ⭐
+          </h1>
+          
+          {/* 반 선택 탭 */}
+          <div className="flex justify-center gap-2 mb-4">
+            {[1, 2, 3, 4, 5, 6].map(classNum => (
+              <button
+                key={classNum}
+                onClick={() => setActiveClass(classNum)}
+                className={`px-4 py-2 rounded-lg font-semibold transition-all ${
+                  activeClass === classNum
+                    ? 'bg-blue-500 text-white shadow-md'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                {classNum}반
+              </button>
+            ))}
+          </div>
+
+          {/* 학생 추가 버튼 */}
+          <div className="text-center">
+            <button
+              onClick={() => setShowAddStudent(true)}
+              className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2 mx-auto transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              학생 추가
+            </button>
+          </div>
+        </div>
+
+        {/* 학생 추가 폼 */}
+        {showAddStudent && (
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 className="text-xl font-bold mb-4">{activeClass}반 학생 추가</h2>
+            <div className="flex gap-4 items-end">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">이름</label>
+                <input
+                  type="text"
+                  value={newStudent.name}
+                  onChange={(e) => setNewStudent(prev => ({ ...prev, name: e.target.value }))}
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="학생 이름"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">학번</label>
+                <input
+                  type="text"
+                  value={newStudent.studentId}
+                  onChange={(e) => setNewStudent(prev => ({ ...prev, studentId: e.target.value }))}
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="학번"
+                />
+              </div>
+              <button
+                onClick={addStudent}
+                className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold"
+              >
+                추가
+              </button>
+              <button
+                onClick={() => setShowAddStudent(false)}
+                className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-semibold"
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 학생 카드들 */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {getStudentsForClass(activeClass).map(([studentKey, student]) => (
+            <div key={studentKey} className="bg-white rounded-lg shadow-lg p-6 hover:shadow-xl transition-shadow">
+              {/* 학생 정보 헤더 */}
+              <div className="flex justify-between items-start mb-4">
+                <div className="text-center flex-1">
+                  <h3 className="text-xl font-bold text-gray-800">{student.name}</h3>
+                  <p className="text-gray-600">학번: {student.studentId}</p>
+                </div>
+                <button
+                  onClick={() => deleteStudent(studentKey)}
+                  className="text-red-500 hover:text-red-700 p-1"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 별점 컨트롤 */}
+              <div className="bg-yellow-50 rounded-lg p-4 mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Star className="w-6 h-6 text-yellow-500 fill-current" />
+                    <span className="font-semibold">별점</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => updateStars(studentKey, -1)}
+                      className="w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center transition-all"
+                      disabled={student.stars === 0}
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="w-12 text-center text-2xl font-bold text-yellow-600">
+                      {student.stars}
+                    </span>
+                    <button
+                      onClick={() => updateStars(studentKey, 1)}
+                      className="w-8 h-8 bg-green-500 hover:bg-green-600 text-white rounded-full flex items-center justify-center transition-all"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 별점 히스토리 */}
+                {student.starHistory && student.starHistory.length > 0 && (
+                  <div className="border-t pt-2">
+                    <p className="text-xs text-gray-600 mb-2">최근 변경 내역:</p>
+                    <div className="space-y-1 max-h-20 overflow-y-auto">
+                      {student.starHistory.slice(0, 3).map(history => (
+                        <div key={history.id} className="text-xs text-gray-500 flex justify-between">
+                          <span>{history.action}</span>
+                          <span>{history.date} {history.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 누가기록 섹션 */}
+              <div className="border-t pt-4">
+                <div className="flex justify-between items-center mb-3">
+                  <h4 className="font-semibold text-gray-700">누가기록</h4>
+                  <button
+                    onClick={() => setShowRecord(studentKey)}
+                    className="bg-blue-500 hover:bg-blue-600 text-white p-1 rounded-full"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* 누가기록 목록 */}
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {student.records?.length > 0 ? (
+                    student.records.map(record => (
+                      <div key={record.id} className="bg-blue-50 p-3 rounded text-sm">
+                        <div className="flex justify-between items-start mb-1">
+                          <p className="flex-1 font-medium">{record.text}</p>
+                          <button
+                            onClick={() => deleteRecord(studentKey, record.id)}
+                            className="text-red-500 hover:text-red-700 ml-2"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <p className="text-gray-500 text-xs">
+                          {record.date} {record.time}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-gray-400 text-sm">아직 기록이 없습니다.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* 누가기록 추가 모달 */}
+        {showRecord && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
+              <h3 className="text-lg font-bold mb-4">
+                {students[showRecord]?.name} - 누가기록 추가
+              </h3>
+              <textarea
+                value={recordText}
+                onChange={(e) => setRecordText(e.target.value)}
+                placeholder="누가기록을 자유롭게 작성하세요..."
+                className="w-full p-3 border border-gray-300 rounded-lg resize-none h-32 focus:ring-2 focus:ring-blue-500"
+              />
+              <div className="flex gap-3 mt-4">
+                <button
+                  onClick={() => addRecord(showRecord)}
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold flex-1"
+                >
+                  저장
+                </button>
+                <button
+                  onClick={() => {
+                    setShowRecord(null);
+                    setRecordText('');
+                  }}
+                  className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-semibold flex-1"
+                >
+                  취소
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 빈 상태 */}
+        {getStudentsForClass(activeClass).length === 0 && (
+          <div className="bg-white rounded-lg shadow-lg p-12 text-center">
+            <div className="text-6xl mb-4">⭐</div>
+            <h3 className="text-xl font-semibold text-gray-700 mb-2">
+              {activeClass}반에 아직 학생이 없습니다
+            </h3>
+            <p className="text-gray-500">위의 '학생 추가' 버튼을 클릭해서 학생을 추가해보세요!</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default PraiseStickerBoard;
